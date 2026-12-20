@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 7.118 — 20/12/2026
+- Nouveau point d entree `public/pont.php`, reserve a la cle de config.php : il ouvre une session sans
+  saisie (parametre `cle`) pour arriver depuis KompBoard, et sert en JSON (`etat=1`) la liste des fiches
+  favorites avec leur preparation. Aucune ecriture, aucune table nouvelle.
+- L etat renvoye reprend le calcul existant des cinq etapes : fiche chargee, REAC present sur le disque et
+  en base (ou competences issues d un programme), liens a valider, simulation prete.
+
 ## 7.117 — 20/12/2026
 - Le bouton « Fermer » du volet des thèmes ne s affiche plus sur grand écran : la règle de masquage
   ne vivait que dans la feuille mobile, où elle reste surchargée à l ouverture.
