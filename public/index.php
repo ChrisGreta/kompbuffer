@@ -1070,8 +1070,8 @@ if ($page === 'dashboard') {
         }
         if ($estProgramme) {
             echo '<table class="at-cp"><thead><tr>'
-                . '<th class="c-at">Thème</th><th class="c-at-lib">Activités types</th>'
-                . '<th class="c-cp">Code</th><th class="c-cp-lib">Compétences du programme</th>'
+                . '<th class="c-at">Thème</th><th class="c-at-lib">Thème du programme et compétences de fin de cycle</th>'
+                . '<th class="c-cp">N°</th><th class="c-cp-lib">Sous-thème et connaissances du BO</th>'
                 . '</tr></thead><tbody>';
             if ($fiche['blocs'] === []) {
                 echo '<tr><td colspan="4" class="muted">Aucun thème découpé pour l instant : le texte du programme est chargé, il reste à le découper.</td></tr>';
@@ -1100,8 +1100,12 @@ if ($estProgramme) {
             $sousThemes[(string) $ligneSous['groupe']][] = (string) $ligneSous['libelle'];
         }
         $lignesTheme = max(1, count($sousThemes));
-        echo '<tr><td class="c-at" rowspan="' . $lignesTheme . '"><strong>' . $rangTheme . '</strong></td>';
-        echo '<td class="c-at-lib" rowspan="' . $lignesTheme . '"><strong>' . View::e((string) $blocProg['code']) . '</strong> ' . View::e((string) $blocProg['libelle']);
+        echo '<tr><td class="c-at" rowspan="' . $lignesTheme . '">'
+            . '<input type="checkbox" class="at-bascule" id="at-prog-' . $rangTheme . '" aria-hidden="true">'
+            . '<label class="at-volet" for="at-prog-' . $rangTheme . '" title="Afficher le thème">' . $rangTheme . '</label></td>';
+        echo '<td class="c-at-lib" rowspan="' . $lignesTheme . '">'
+            . '<label class="at-fermer" for="at-prog-' . $rangTheme . '" title="Refermer">Fermer ×</label>'
+            . '<strong>' . View::e((string) $blocProg['code']) . '</strong> ' . View::e((string) $blocProg['libelle']);
         echo '<p class="titre-cp">Compétences de fin de cycle</p><ol class="liste-cp">';
         foreach ($compsTheme as $libComp) {
             echo '<li>' . View::e($libComp) . '</li>';

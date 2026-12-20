@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 7.116 — 20/12/2026
+- Fiche collège : la colonne des thèmes s ouvre de nouveau sur mobile. Le repli existait pour les fiches
+  RNCP mais le tableau du programme n avait ni bascule ni chevron, donc aucun toucher possible ; chaque
+  thème porte maintenant son volet numéroté et un bouton « Fermer ».
+- Entêtes du tableau alignés sur le vocabulaire de l éducation nationale : « Thème », « Thème du programme
+  et compétences de fin de cycle », « N° », « Sous-thème et connaissances du BO ».
+- Les fiches RNCP gardent leurs entêtes : « N° Fiche AT », « Activités types », « N° Fiche CP »,
+  « Compétences professionnelles ».
+
 ## 7.98 — 19/12/2026
 - Principe rappelé dans l outil : le buffer ne contient que des textes officiels. Chaque ligne de check-list
   porte désormais son origine, « BO » pour un texte repris du bulletin officiel, « Saisie » pour un ajout
