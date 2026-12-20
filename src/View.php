@@ -105,6 +105,7 @@ final class View
             . 'table.at-cp th.c-cp,table.at-cp td.c-cp{width:56px;text-align:center;background:#fbf9a3}'
             . 'table.at-cp td.c-cp-lib{background:#fbf9a3}'
             . '.at-bascule{display:none}'
+            . '.at-fermer{display:none}'
             . '@media(max-width:860px){'
             . 'table.at-cp{table-layout:auto}'
             . 'table.at-cp th.c-at,table.at-cp td.c-at{width:34px;padding:.25rem .1rem;font-size:12px;text-align:center}'

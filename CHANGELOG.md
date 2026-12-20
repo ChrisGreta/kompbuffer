@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 7.117 — 20/12/2026
+- Le bouton « Fermer » du volet des thèmes ne s affiche plus sur grand écran : la règle de masquage
+  ne vivait que dans la feuille mobile, où elle reste surchargée à l ouverture.
+
 ## 7.116 — 20/12/2026
 - Fiche collège : la colonne des thèmes s ouvre de nouveau sur mobile. Le repli existait pour les fiches
   RNCP mais le tableau du programme n avait ni bascule ni chevron, donc aucun toucher possible ; chaque
