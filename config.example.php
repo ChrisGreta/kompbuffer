@@ -30,9 +30,10 @@ return [
     'cron' => [
         // Resume d execution envoye apres chaque passage de rncp:poursuite.
         // Vide = aucun mail. Surchargeable par --mail= et --mail-mode=.
+        // Le bilan quotidien (nouvelles, expirees, disparues) part des qu un import a charge des lignes, sauf mode jamais.
         'to' => '',                // vide = security.operator_email
         'from' => '',
-        'mode' => 'toujours', // toujours | erreurs | fin
+        'mode' => 'nouveau', // nouveau | toujours | erreurs | fin | jamais
         'url' => 'https://app.skills4ai.eu/rncp-tampon/public/index.php?p=journal',
     ],
     'paths' => [
