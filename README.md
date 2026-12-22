@@ -133,7 +133,7 @@ config.php désigne un destinataire :
     'cron' => [
         'to' => '',                   // vide = security.operator_email
         'from' => '',                 // vide = rncp-tampon@<nom du serveur>
-        'mode' => 'toujours',         // toujours | erreurs | fin
+        'mode' => 'nouveau',          // nouveau | toujours | erreurs | fin | jamais
         'url' => 'https://.../rncp-tampon/public/index.php?p=journal',
     ],
 
@@ -141,8 +141,14 @@ Le sujet porte l heure, l état (OK, TERMINE ou ECHEC) et la position (12000/310
 le corps reprend les lignes affichées et le lien vers l onglet Journal. Aucune
 dépendance : la fonction mail() du serveur est utilisée. Les options `--mail=` et
 `--mail-mode=` priment sur la configuration, ce qui permet de tester sans toucher au
-fichier. Le mode « toujours » sert à la recette ; passez ensuite à « fin » ou
-« erreurs » pour ne recevoir qu un mail par archive.
+fichier. Le mode « nouveau » n envoie que lorsqu il y a du nouveau, « toujours » à chaque passage,
+« erreurs » en cas d échec seulement, « fin » à la dernière tranche, et « jamais » coupe tout.
+
+Lorsqu un import du jour a chargé des lignes, le résumé devient un bilan quotidien même si le
+mode est réglé sur « erreurs » ou « fin » : il indique le nombre de nouvelles certifications,
+celles qui sont expirées ou inactives parmi les fiches modifiées, les certifications disparues
+de l export, les autres modifications et les certifications arrivant à échéance le jour même.
+Seul le mode « jamais » désactive ce bilan.
 
 L'onglet **Mail** du backoffice rappelle la fonction mail(), le destinataire effectif, son
 origine et l expéditeur, et propose un envoi de test immédiat : la réponse du serveur
