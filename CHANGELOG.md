@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 7.119 — 22/12/2026
+- Fiche collège : le bouton Volume ouvre de nouveau la saisie. La préparation exigeait un REAC, ses savoir-faire et des liens validés, qui n existent pas pour un programme d éducation nationale ; elle demande désormais les thèmes et les compétences découpés.
+- Pour un programme, le volume est réparti à parts égales entre les neuf compétences, puis présenté par thème. Seul le mode « Parts égales entre les compétences » est proposé, à la place des modes REAC et durées d épreuve.
+- L onglet Volumes adapte ses étapes : programme découpé, compétences du programme, sans lien REAC à valider. Les fiches RNCP ne changent pas.
+
 ## 7.118 — 20/12/2026
 - Nouveau point d entree `public/pont.php`, reserve a la cle de config.php : il ouvre une session sans
   saisie (parametre `cle`) pour arriver depuis KompBoard, et sert en JSON (`etat=1`) la liste des fiches
