@@ -128,6 +128,8 @@ try {
             break;
 
         case 'rncp:poursuite':
+            // Heure de debut du passage : le digest ne retient que les imports termines pendant cette execution.
+            $GLOBALS['rncp_poursuite_debut'] = date('Y-m-d H:i:s');
             // Sequence pour cron : socle CSV si besoin, puis complement XML dans la meme execution, sans limite par defaut.
             // Le CSV puis l XML passent dans le meme passage ; --limite=N borne le travail.
             $limite = max(0, (int) ($options['limite'] ?? 0));
