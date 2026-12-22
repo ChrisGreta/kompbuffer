@@ -266,7 +266,8 @@ final class Repository
 
     public function favoris(int $utilisateurId): array
     {
-        $stmt = $this->pdo->prepare('SELECT c.numero_fiche, c.intitule, c.niveau_code, c.actif, f.cree_le, '
+        $stmt = $this->pdo->prepare('SELECT c.numero_fiche, c.intitule, c.niveau_code, c.actif, c.source, '
+            . 'c.volume_heures, c.volume_mode, f.cree_le, '
             . 'EXISTS (SELECT 1 FROM reac_document d WHERE d.numero_fiche = c.numero_fiche AND d.statut IN ("parse","partiel")) AS reac '
             . 'FROM bo_favori f JOIN rncp_certification c ON c.numero_fiche = f.numero_fiche '
             . 'WHERE f.utilisateur_id = ? ORDER BY f.cree_le DESC');
