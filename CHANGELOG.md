@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 7.120 — 22/12/2026
+- Mail quotidien : dès que l import du jour a chargé ou modifié des lignes, le résumé part même si le mode est réglé sur « erreurs » ou « fin » (seul « jamais » le coupe). Il commence par un bilan des principaux changements observés : nouvelles certifications, certifications expirées ou inactives parmi les fiches modifiées, certifications disparues de l export, autres modifications, certifications arrivant à échéance le jour même, puis le complément XML.
+- Le sujet du mail devient « Quotidien » et rappelle les nombres de nouvelles certifications et de certifications expirées. Le mode par défaut de l exemple de configuration passe à « nouveau », et l onglet Mail explique le bilan quotidien.
+
 ## 7.119 — 22/12/2026
 - Fiche collège : le bouton Volume ouvre de nouveau la saisie. La préparation exigeait un REAC, ses savoir-faire et des liens validés, qui n existent pas pour un programme d éducation nationale ; elle demande désormais les thèmes et les compétences découpés.
 - Pour un programme, le volume est réparti à parts égales entre les neuf compétences, puis présenté par thème. Seul le mode « Parts égales entre les compétences » est proposé, à la place des modes REAC et durées d épreuve.
