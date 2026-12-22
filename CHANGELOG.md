@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 7.122 — 22/12/2026
+- Fiche : la pastille « Simulation » devient « Valider ». Le volume horaire s enregistre d abord via « Volume », puis « Valider » le marque comme volume de référence disponible dans KompBoard. Modifier ensuite les heures ou le mode remet le volume à valider.
+- La répartition du temps par compétence et le détail par étiquette sont repliés dans un accordéon natif sur la fiche ; le total, le mode et l état de validation restent visibles dans l en-tête.
+- L onglet Volumes, la liste des favoris et le pont kompBuffer indiquent désormais « à valider » ou « volume validé » avec les heures ; KompBoard reprend automatiquement ce volume validé à la création d une session.
+- Schéma 025 : ajout de volume_valide et volume_valide_le sur rncp_certification.
+
 ## 7.121 — 22/12/2026
 - Liste des favoris : nouvelle colonne « Avancement » indiquant pour chaque fiche si le REAC est chargé (ou incomplet / à charger) avec l état des liens à valider, ou si le programme scolaire est généré (ou à générer), et si la simulation des heures est enregistrée avec son volume. Les badges reprennent le code couleur vert (fait), orange (en cours) et rouge (à faire).
 
