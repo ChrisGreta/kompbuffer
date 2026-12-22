@@ -226,13 +226,14 @@ final class Etiquettes
     /** @return array{mode:string, heures:float, total:float, lignes:array, etiquettes:array} */
     public function volume(string $numero): array
     {
-        $stmt = $this->pdo->prepare('SELECT volume_heures, volume_mode, source FROM rncp_certification WHERE numero_fiche = ?');
+        $stmt = $this->pdo->prepare('SELECT volume_heures, volume_mode, volume_valide, volume_valide_le, source FROM rncp_certification WHERE numero_fiche = ?');
         $stmt->execute([$numero]);
-        $cert = $stmt->fetch() ?: ['volume_heures' => null, 'volume_mode' => 'heures'];
+        $cert = $stmt->fetch() ?: ['volume_heures' => null, 'volume_mode' => 'heures', 'volume_valide' => 0, 'volume_valide_le' => null];
         $estProgramme = (string) ($cert['source'] ?? 'rncp') === 'education_nationale';
         // Un programme d education nationale n a ni REAC ni savoir-faire chiffres : parts egales.
         $mode = $estProgramme ? 'heures' : (string) ($cert['volume_mode'] ?? 'heures');
         $simule = $cert['volume_heures'] !== null;
+        $valide = $simule && !empty($cert['volume_valide']);
         $heures = $simule ? (float) $cert['volume_heures'] : 0.0;
 
         $sql = 'SELECT c.id, c.ordre, c.libelle, b.code AS bloc, b.ordre AS bloc_ordre,
@@ -309,7 +310,7 @@ final class Etiquettes
         foreach ($parEtiquette as $i => $bloc) {
             $parEtiquette[$i]['heures'] = $bloc['part'] * $heures / 100;
         }
-        return ['mode' => $mode, 'heures' => $heures, 'simule' => $simule, 'total' => $total, 'lignes' => $lignes, 'etiquettes' => $parEtiquette, 'programme' => $estProgramme];
+        return ['mode' => $mode, 'heures' => $heures, 'simule' => $simule, 'valide' => $valide, 'valide_le' => $cert['volume_valide_le'] ?? null, 'total' => $total, 'lignes' => $lignes, 'etiquettes' => $parEtiquette, 'programme' => $estProgramme];
     }
 
     public function enregistrerVolume(string $numero, float $heures, string $mode): string
@@ -320,14 +321,46 @@ final class Etiquettes
         if ($heures < 1 || $heures > 5000) {
             $heures = 600;
         }
-        $this->pdo->prepare('UPDATE rncp_certification SET volume_heures = ?, volume_mode = ? WHERE numero_fiche = ?')
+        $ancienStmt = $this->pdo->prepare('SELECT volume_heures, volume_mode FROM rncp_certification WHERE numero_fiche = ?');
+        $ancienStmt->execute([$numero]);
+        $ancien = $ancienStmt->fetch();
+        $inchange = is_array($ancien)
+            && $ancien['volume_heures'] !== null
+            && abs((float) $ancien['volume_heures'] - $heures) < 0.0001
+            && (string) ($ancien['volume_mode'] ?? 'heures') === $mode;
+        if ($inchange) {
+            return 'volume enregistre';
+        }
+        $this->pdo->prepare('UPDATE rncp_certification SET volume_heures = ?, volume_mode = ?, volume_valide = 0, volume_valide_le = NULL WHERE numero_fiche = ?')
             ->execute([$heures, $mode, $numero]);
         return 'volume enregistre';
     }
 
+    /** Valide le volume enregistre pour le rendre disponible dans KompBoard. */
+    public function validerVolume(string $numero): string
+    {
+        $stmt = $this->pdo->prepare('SELECT volume_heures, volume_mode FROM rncp_certification WHERE numero_fiche = ?');
+        $stmt->execute([$numero]);
+        $cert = $stmt->fetch();
+        if (!is_array($cert) || $cert['volume_heures'] === null) {
+            return 'volume absent';
+        }
+        $heures = (float) $cert['volume_heures'];
+        if ($heures < 1 || $heures > 5000) {
+            return 'volume invalide';
+        }
+        $mode = (string) ($cert['volume_mode'] ?? 'heures');
+        if (!in_array($mode, ['heures', 'reac', 'epreuve'], true)) {
+            $mode = 'heures';
+        }
+        $this->pdo->prepare('UPDATE rncp_certification SET volume_mode = ?, volume_valide = 1, volume_valide_le = NOW() WHERE numero_fiche = ?')
+            ->execute([$mode, $numero]);
+        return 'volume valide';
+    }
+
     /** Fiches proposees dans le selecteur : favoris d abord, sinon les actives. */
     /**
-     * La simulation n est ouverte que sur une fiche favorite dont le REAC est charge
+     * Le volume n est modifiable que sur une fiche favorite dont le REAC est charge
      * et dont tous les liens REAC ont ete valides.
      *
      * @return array{favori: bool, reac: int, competences: int, nonvalides: int, pret: bool, motifs: array<int, string>}
@@ -468,9 +501,9 @@ final class Etiquettes
     /** Le calcul de volume ne porte que sur les fiches favorites. */
     public function fichesVolume(int $limite = 60): array
     {
-        $sql = 'SELECT c.numero_fiche, c.intitule, c.volume_heures, c.volume_mode '
+        $sql = 'SELECT c.numero_fiche, c.intitule, c.volume_heures, c.volume_mode, c.volume_valide '
             . 'FROM rncp_certification c JOIN bo_favori f ON f.numero_fiche = c.numero_fiche '
-            . 'GROUP BY c.numero_fiche, c.intitule, c.volume_heures, c.volume_mode '
+            . 'GROUP BY c.numero_fiche, c.intitule, c.volume_heures, c.volume_mode, c.volume_valide '
             . 'ORDER BY c.intitule LIMIT ' . (int) $limite;
         return $this->pdo->query($sql)->fetchAll();
     }
