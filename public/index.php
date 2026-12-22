@@ -880,6 +880,8 @@ if ($page === 'dashboard') {
         if ($horaireFiche !== null) {
             echo '<p class="muted">Volume prévisionnel du programme : ' . View::e(Horaire::libelle($horaireFiche))
                 . '. La valeur reste modifiable.</p>';
+        } elseif ($estProgramme) {
+            echo '<p class="muted">Volume total attendu, en heures. Le programme officiel ne publie pas de volume par compétence : la répartition se fait à parts égales entre les neuf compétences, puis se lit par thème.</p>';
         } else {
             echo '<p class="muted">Volume total attendu, en heures. 600 h est une valeur de saisie par defaut : rien n est impose ni deduit de l import.</p>';
         }
@@ -890,12 +892,17 @@ if ($page === 'dashboard') {
             . '<label>Heures <input type="number" name="heures" min="1" max="5000" step="1" value="'
             . (int) round($volumeFiche['simule'] ? $volumeFiche['heures'] : $volumeParDefaut) . '"' . ($prepFiche['pret'] ? '' : ' disabled') . '></label>'
             . '<label>Mode <select name="mode"' . ($prepFiche['pret'] ? '' : ' disabled') . '>';
-        foreach (['heures' => 'Volume total saisi', 'reac' => 'Parts issues du REAC', 'epreuve' => 'Parts calées sur les durées d épreuve'] as $cleMode => $libelleMode) {
+        $modesVolume = $estProgramme
+            ? ['heures' => 'Parts égales entre les compétences']
+            : ['heures' => 'Volume total saisi', 'reac' => 'Parts issues du REAC', 'epreuve' => 'Parts calées sur les durées d épreuve'];
+        foreach ($modesVolume as $cleMode => $libelleMode) {
             echo '<option value="' . $cleMode . '"' . ((string) $volumeFiche['mode'] === $cleMode ? ' selected' : '') . '>' . $libelleMode . '</option>';
         }
         echo '</select></label>';
         if (!$prepFiche['pret']) {
-            echo '<p class="muted">La saisie s ouvre quand les etapes 0 a 2 sont terminees.</p>';
+            echo '<p class="muted">' . ($estProgramme
+                ? 'La saisie s ouvre quand le programme est découpé en thèmes et compétences.'
+                : 'La saisie s ouvre quand les etapes 0 a 2 sont terminees.') . '</p>';
         }
         echo '<button' . ($prepFiche['pret'] ? '' : ' disabled') . '>Enregistrer et calculer</button></form>';
         echo '</dialog>';
@@ -1538,7 +1545,8 @@ $rangCompetence = 0;
 
     } elseif ($onglet === 'volumes') {
         echo '<p class="muted">Aucun volume n est calculé à l import. La répartition se construit en cinq étapes, '
-            . 'sur une fiche favorite dont le REAC est chargé et les liens validés.</p>';
+            . 'sur une fiche favorite dont le REAC est chargé et les liens validés. Pour un programme de collège, '
+            . 'les thèmes et compétences découpés suffisent : la répartition se fait à parts égales.</p>';
         echo '<form method="get" class="filters"><input type="hidden" name="p" value="etiquettes">'
             . '<input type="hidden" name="onglet" value="volumes"><label>Fiche <select name="n" onchange="this.form.submit()">';
         foreach ($fichesVolume as $fiche) {
@@ -1559,21 +1567,31 @@ $rangCompetence = 0;
                 ['n' => '0', 'titre' => 'Fiche en favori', 'fait' => $preparation['favori'],
                  'aide' => $preparation['favori'] ? 'La fiche figure dans vos favoris.' : 'Ajoutez l étoile depuis la fiche pour entrer dans le périmètre.',
                  'lien' => 'index.php?p=fiche&amp;n=' . urlencode($numeroVolume), 'libelle' => 'Ouvrir la fiche'],
-                ['n' => '1', 'titre' => 'REAC importé', 'fait' => $preparation['reac'] > 0,
-                 'aide' => !$preparation['reac_fichier']
-                    ? 'Fichier absent de tmp/' . $numeroVolume . '/reac.pdf : deposez le PDF ou le texte depuis la fiche.'
-                    : (!$preparation['reac_donnees']
-                        ? 'Fichier present, mais les competences, criteres ou savoir-faire ne sont pas tous charges en base.'
-                        : 'Fichier present et donnees completes en base : ' . $preparation['reac_competences'] . ' competences, '
-                            . $preparation['competences'] . ' compétences du referentiel.'),
-                 'lien' => 'index.php?p=fiche&amp;n=' . urlencode($numeroVolume), 'libelle' => 'Importer le REAC'],
-                ['n' => '2', 'titre' => 'Compétences liées', 'fait' => $preparation['competences'] > 0 && $preparation['nonvalides'] === 0,
-                 'aide' => $preparation['competences'] === 0
-                    ? 'Aucune compétence chargée : lancez la commande rncp:competences.'
-                    : ($preparation['nonvalides'] > 0
-                        ? $preparation['nonvalides'] . ' lien(s) restent à valider ou à refuser.'
-                        : 'Tous les liens REAC sont validés.'),
-                 'lien' => 'index.php?p=liens&amp;n=' . urlencode($numeroVolume), 'libelle' => 'Valider les liens'],
+                $preparation['programme']
+                    ? ['n' => '1', 'titre' => 'Programme découpé', 'fait' => $preparation['blocs'] > 0 && $preparation['competences'] > 0,
+                       'aide' => $preparation['competences'] > 0
+                           ? $preparation['blocs'] . ' thèmes et ' . $preparation['competences'] . ' compétences issus du programme officiel.'
+                           : 'Aucun thème découpé : ouvrez la fiche et utilisez « Générer le programme ».',
+                       'lien' => 'index.php?p=fiche&amp;n=' . urlencode($numeroVolume), 'libelle' => 'Ouvrir la fiche']
+                    : ['n' => '1', 'titre' => 'REAC importé', 'fait' => $preparation['reac'] > 0,
+                       'aide' => !$preparation['reac_fichier']
+                          ? 'Fichier absent de tmp/' . $numeroVolume . '/reac.pdf : deposez le PDF ou le texte depuis la fiche.'
+                          : (!$preparation['reac_donnees']
+                              ? 'Fichier present, mais les competences, criteres ou savoir-faire ne sont pas tous charges en base.'
+                              : 'Fichier present et donnees completes en base : ' . $preparation['reac_competences'] . ' competences, '
+                                  . $preparation['competences'] . ' compétences du referentiel.'),
+                       'lien' => 'index.php?p=fiche&amp;n=' . urlencode($numeroVolume), 'libelle' => 'Importer le REAC'],
+                $preparation['programme']
+                    ? ['n' => '2', 'titre' => 'Compétences du programme', 'fait' => $preparation['competences'] > 0,
+                       'aide' => 'Les compétences du programme officiel sont la référence : aucun lien REAC à valider.',
+                       'lien' => '', 'libelle' => '']
+                    : ['n' => '2', 'titre' => 'Compétences liées', 'fait' => $preparation['competences'] > 0 && $preparation['nonvalides'] === 0,
+                       'aide' => $preparation['competences'] === 0
+                          ? 'Aucune compétence chargée : lancez la commande rncp:competences.'
+                          : ($preparation['nonvalides'] > 0
+                              ? $preparation['nonvalides'] . ' lien(s) restent à valider ou à refuser.'
+                              : 'Tous les liens REAC sont validés.'),
+                       'lien' => 'index.php?p=liens&amp;n=' . urlencode($numeroVolume), 'libelle' => 'Valider les liens'],
                 ['n' => '3', 'titre' => 'Volume de formation validé', 'fait' => $volume['simule'],
                  'aide' => $volume['simule']
                     ? 'Volume enregistré : ' . number_format($volume['heures'], 0, ',', ' ') . ' h.'
