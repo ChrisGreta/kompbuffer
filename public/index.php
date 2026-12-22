@@ -398,24 +398,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             header('Location: index.php?p=etiquettes&onglet=secteurs');
             exit;
         }
-        if ($action === 'volume_simuler' || $action === 'volume_save') {
-            $numeroSimule = trim((string) ($_POST['n'] ?? ''));
-            $etatSimulation = $numeroSimule === '' ? ['pret' => false, 'motifs' => ['fiche absente']] : $etiquettes->preparation($numeroSimule);
+        if ($action === 'volume_save' || $action === 'volume_simuler' || $action === 'volume_valider') {
+            $numeroVolumeAction = trim((string) ($_POST['n'] ?? ''));
+            $etatVolumeAction = $numeroVolumeAction === '' ? ['pret' => false, 'motifs' => ['fiche absente']] : $etiquettes->preparation($numeroVolumeAction);
             $retourFiche = (string) ($_POST['retour_page'] ?? '') === 'fiche';
-            if (!$etatSimulation['pret']) {
-                $_SESSION['flash'] = ['type' => 'err', 'text' => 'Simulation refusee : ' . implode(' ; ', $etatSimulation['motifs']) . '.'];
+            if (!$etatVolumeAction['pret']) {
+                $_SESSION['flash'] = ['type' => 'err', 'text' => ($action === 'volume_valider' ? 'Validation refusée : ' : 'Enregistrement refusé : ')
+                    . implode(' ; ', $etatVolumeAction['motifs']) . '.'];
                 header('Location: ' . ($retourFiche
-                    ? 'index.php?p=fiche&n=' . urlencode($numeroSimule)
-                    : 'index.php?p=etiquettes&onglet=volumes&n=' . urlencode($numeroSimule)));
+                    ? 'index.php?p=fiche&n=' . urlencode($numeroVolumeAction)
+                    : 'index.php?p=etiquettes&onglet=volumes&n=' . urlencode($numeroVolumeAction)));
                 exit;
             }
-            $heuresSimulees = (float) ($_POST['heures'] ?? 600);
-            $etiquettes->enregistrerVolume($numeroSimule, $heuresSimulees, (string) ($_POST['mode'] ?? 'heures'));
-            $_SESSION['flash'] = ['type' => 'ok', 'text' => 'Simulation de repartition enregistree sur '
-                . (int) round($heuresSimulees) . ' h : elle peut etre remplacee a tout moment.'];
+            if ($action === 'volume_valider') {
+                $resultatValidation = $etiquettes->validerVolume($numeroVolumeAction);
+                if ($resultatValidation === 'volume valide') {
+                    $_SESSION['flash'] = ['type' => 'ok', 'text' => 'Volume validé : il est disponible dans KompBoard.'];
+                } else {
+                    $_SESSION['flash'] = ['type' => 'err', 'text' => $resultatValidation === 'volume absent'
+                        ? 'Enregistrez un volume horaire avant de le valider.'
+                        : 'Ce volume ne peut pas être validé.'];
+                }
+                header('Location: ' . ($retourFiche
+                    ? 'index.php?p=fiche&n=' . urlencode($numeroVolumeAction)
+                    : 'index.php?p=etiquettes&onglet=volumes&n=' . urlencode($numeroVolumeAction)));
+                exit;
+            }
+            $heuresEnregistrees = (float) ($_POST['heures'] ?? 600);
+            $etiquettes->enregistrerVolume($numeroVolumeAction, $heuresEnregistrees, (string) ($_POST['mode'] ?? 'heures'));
+            $_SESSION['flash'] = ['type' => 'ok', 'text' => 'Volume enregistré sur '
+                . (int) round($heuresEnregistrees) . ' h : validez-le pour le rendre disponible dans KompBoard.'];
             header('Location: ' . ($retourFiche
-                ? 'index.php?p=fiche&n=' . urlencode($numeroSimule)
-                : 'index.php?p=etiquettes&onglet=volumes&n=' . urlencode($numeroSimule)));
+                ? 'index.php?p=fiche&n=' . urlencode($numeroVolumeAction)
+                : 'index.php?p=etiquettes&onglet=volumes&n=' . urlencode($numeroVolumeAction)));
             exit;
         }
         if ($action === 'etiquette') {
@@ -693,7 +708,7 @@ if ($page === 'dashboard') {
             '1' => $prepFiche['reac'] > 0,
             '2' => $prepFiche['competences'] > 0 && $prepFiche['nonvalides'] === 0,
             '3' => (bool) $volumeFiche['simule'],
-            '4' => (bool) $volumeFiche['simule'],
+            '4' => (bool) ($volumeFiche['valide'] ?? false),
         ];
         $suivante = true;
         $couleurEtape = static function (string $cle) use ($faits, &$suivante): string {
@@ -762,22 +777,34 @@ if ($page === 'dashboard') {
             . ($volumeFiche['simule'] ? ' ' . (int) round($volumeFiche['heures']) . ' h' : '') . '</button>';
 
         $c4 = $couleurEtape('4');
+        $volumeValide = !empty($volumeFiche['valide']);
         echo '<form method="post" action="' . $actionFiche . '" class="proc-etape" style="border-color:' . $c4 . '">' . View::csrfField($csrf)
-            . '<input type="hidden" name="action" value="volume_simuler">'
+            . '<input type="hidden" name="action" value="volume_valider">'
             . '<input type="hidden" name="n" value="' . View::e($numero) . '">'
             . '<input type="hidden" name="retour_page" value="fiche">'
-            . '<input type="hidden" name="heures" value="' . (int) round($volumeFiche['simule'] ? $volumeFiche['heures'] : 600) . '">'
-            . '<input type="hidden" name="mode" value="' . View::e((string) $volumeFiche['mode']) . '">'
             . '<button class="proc-bouton" style="color:' . $c4 . ';background:#fff;border:1px solid #c7d3e0;border-radius:999px;padding:.32rem .7rem;font-size:13px"'
-            . ($prepFiche['pret'] ? '' : ' disabled') . '><span class="proc-ico">&#9654;</span> Simulation</button></form>';
+            . ($prepFiche['pret'] && $volumeFiche['simule'] && !$volumeValide ? '' : ' disabled') . '><span class="proc-ico">&#10003;</span> '
+            . ($volumeValide ? 'Validé' : 'Valider') . '</button></form>';
 
         echo '</div>';
         if ($estProgramme) {
             echo '<p class="muted">Programme officiel du cycle 4 : les compétences seront découpées depuis son texte, sans REAC.</p>';
+            if ($prepFiche['pret']) {
+                echo '<p class="muted">' . View::e($volumeValide
+                    ? 'Volume validé : il est disponible dans KompBoard.'
+                    : ($volumeFiche['simule']
+                        ? 'Volume enregistré : validez-le pour le rendre disponible dans KompBoard.'
+                        : 'Le programme est prêt : enregistrez le volume, puis validez-le.')) . '</p>';
+            }
         } else {
-            echo '<p class="muted">' . ($prepFiche['pret']
-                ? 'Les trois premieres etapes sont reunies : la simulation peut etre lancee.'
-                : View::e('Il reste : ' . implode(' ; ', $prepFiche['motifs']))) . '</p>';
+            $messagePreparation = $prepFiche['pret']
+                ? ($volumeValide
+                    ? 'Volume validé : il est disponible dans KompBoard.'
+                    : ($volumeFiche['simule']
+                        ? 'Volume enregistré : validez-le pour le rendre disponible dans KompBoard.'
+                        : 'Les trois premières étapes sont réunies : enregistrez le volume, puis validez-le.'))
+                : 'Il reste : ' . implode(' ; ', $prepFiche['motifs']);
+            echo '<p class="muted">' . View::e($messagePreparation) . '</p>';
         }
 
         if ($estProgramme) {
@@ -836,7 +863,7 @@ if ($page === 'dashboard') {
         if ($liensFiche === []) {
             echo '<p class="muted">Aucun lien propose pour cette fiche. Lancez link:auto pour en proposer.</p>';
         } else {
-            echo '<p class="muted">' . $liensAttenteFiche . ' lien(s) a valider ou refuser. La simulation exige qu ils soient tous tranches.</p>';
+            echo '<p class="muted">' . $liensAttenteFiche . ' lien(s) a valider ou refuser. La validation du volume exige qu ils soient tous tranchés.</p>';
             echo '<table><thead><tr><th>Bloc</th><th>Competence RNCP</th><th>Competence REAC</th><th>Statut</th><th></th></tr></thead><tbody>';
             foreach ($liensFiche as $lienFiche) {
                 $identifiantLien = (int) $lienFiche['id'];
@@ -914,10 +941,13 @@ if ($page === 'dashboard') {
         }
 
         if ($volumeFiche['simule'] && $volumeFiche['lignes'] !== []) {
-            echo '<h2>Repartition du temps par competence</h2>';
+            $etatVolumeFiche = !empty($volumeFiche['valide']) ? 'validé' : 'à valider';
+            echo '<details class="vol-repartition" style="margin:1rem 0;border-top:1px solid #e3e9f0;padding-top:.7rem">';
+            echo '<summary style="cursor:pointer"><strong>Répartition du temps par compétence</strong> <span class="muted">'
+                . number_format((float) $volumeFiche['heures'], 0, ',', ' ') . ' h au total · ' . View::e($etatVolumeFiche) . '</span></summary>';
             echo '<p class="muted">' . number_format((float) $volumeFiche['heures'], 0, ',', ' ') . ' h au total, mode '
-                . View::e((string) $volumeFiche['mode']) . '.</p>';
-            echo '<table><thead><tr><th>Bloc</th><th>Competence</th><th>Unites</th><th>Part</th><th>Heures</th></tr></thead><tbody>';
+                . View::e((string) $volumeFiche['mode']) . ' · volume ' . View::e($etatVolumeFiche) . '.</p>';
+            echo '<table><thead><tr><th>Bloc</th><th>Compétence</th><th>Unités</th><th>Part</th><th>Heures</th></tr></thead><tbody>';
             foreach ($volumeFiche['lignes'] as $ligneVolume) {
                 echo '<tr><td>' . View::e((string) $ligneVolume['bloc']) . '</td>'
                     . '<td>' . View::e((string) $ligneVolume['libelle']) . '</td>'
@@ -927,7 +957,7 @@ if ($page === 'dashboard') {
             }
             echo '</tbody></table>';
             if ($volumeFiche['etiquettes'] !== []) {
-                echo '<h3>Par etiquette</h3><table><thead><tr><th>Etiquette</th><th>Part</th><th>Heures</th></tr></thead><tbody>';
+                echo '<h3>Par étiquette</h3><table><thead><tr><th>Étiquette</th><th>Part</th><th>Heures</th></tr></thead><tbody>';
                 foreach ($volumeFiche['etiquettes'] as $etiquetteVolume) {
                     echo '<tr><td>' . View::e((string) $etiquetteVolume['libelle']) . '</td>'
                         . '<td>' . number_format((float) $etiquetteVolume['part'], 1, ',', ' ') . ' %</td>'
@@ -935,6 +965,7 @@ if ($page === 'dashboard') {
                 }
                 echo '</tbody></table>';
             }
+            echo '</details>';
         }
 
         echo '</div>';
@@ -1553,13 +1584,13 @@ $rangCompetence = 0;
             $sel = $numeroVolume === (string) $fiche['numero_fiche'] ? ' selected' : '';
             echo '<option value="' . View::e((string) $fiche['numero_fiche']) . '"' . $sel . '>'
                 . View::e((string) $fiche['numero_fiche'] . ' — ' . (string) $fiche['intitule'])
-                . ($fiche['volume_heures'] === null ? ' (sans simulation)' : '') . '</option>';
+                . ($fiche['volume_heures'] === null ? ' (sans volume)' : (empty($fiche['volume_valide']) ? ' (à valider)' : ' (volume validé)')) . '</option>';
         }
         echo '</select></label></form>';
 
         if ($fichesVolume === []) {
             echo '<p class="muted">Aucune fiche favorite : ajoutez une étoile depuis la liste des certifications. '
-                . 'La simulation ne s applique qu à ce périmètre.</p>';
+                . 'Le calcul du volume ne s applique qu à ce périmètre.</p>';
         } elseif ($volume === null || $volume['lignes'] === [] || $preparation === null) {
             echo '<p class="muted">Aucune compétence chargée pour cette fiche : importez d abord son REAC.</p>';
         } else {
@@ -1592,13 +1623,15 @@ $rangCompetence = 0;
                               ? $preparation['nonvalides'] . ' lien(s) restent à valider ou à refuser.'
                               : 'Tous les liens REAC sont validés.'),
                        'lien' => 'index.php?p=liens&amp;n=' . urlencode($numeroVolume), 'libelle' => 'Valider les liens'],
-                ['n' => '3', 'titre' => 'Volume de formation validé', 'fait' => $volume['simule'],
+                ['n' => '3', 'titre' => 'Volume de formation enregistré', 'fait' => $volume['simule'],
                  'aide' => $volume['simule']
                     ? 'Volume enregistré : ' . number_format($volume['heures'], 0, ',', ' ') . ' h.'
                     : 'Saisissez le volume total de la formation, en heures.',
                  'lien' => '', 'libelle' => ''],
-                ['n' => '4', 'titre' => 'Estimation du temps par compétence', 'fait' => $volume['simule'],
-                 'aide' => $volume['simule'] ? 'La répartition est calculée et affichée plus bas.' : 'Disponible après l étape 3.',
+                ['n' => '4', 'titre' => 'Volume validé pour KompBoard', 'fait' => !empty($volume['valide']),
+                 'aide' => !empty($volume['valide'])
+                    ? 'Volume validé : il est disponible dans KompBoard.'
+                    : ($volume['simule'] ? 'Contrôlez la répartition puis validez le volume.' : 'Disponible après l étape 3.'),
                  'lien' => '', 'libelle' => ''],
             ];
             $premiereNonFaite = true;
@@ -1634,7 +1667,7 @@ $rangCompetence = 0;
 
             if ($preparation['pret']) {
                 echo '<form method="post" class="filters">' . View::csrfField($csrf)
-                    . '<input type="hidden" name="action" value="volume_simuler"><input type="hidden" name="n" value="' . View::e($numeroVolume) . '">'
+                    . '<input type="hidden" name="action" value="volume_save"><input type="hidden" name="n" value="' . View::e($numeroVolume) . '">'
                     . '<label>Volume à répartir <input type="number" name="heures" min="1" max="5000" step="1" value="'
                     . View::e((string) ($volume['simule'] ? (int) round($volume['heures']) : 600)) . '" style="width:6rem"> h</label>'
                     . '<label>Mode <select name="mode">';
@@ -1643,14 +1676,24 @@ $rangCompetence = 0;
                     echo '<option value="' . $cleMode . '"' . $sel . '>' . $libelleMode . '</option>';
                 }
                 echo '</select></label><button>'
-                    . ($volume['simule'] ? 'Remplacer la simulation' : 'Effectuer une simulation de répartition de formation')
+                    . ($volume['simule'] ? 'Remplacer le volume enregistré' : 'Enregistrer le volume et calculer la répartition')
                     . '</button></form>';
             } else {
                 echo '<p class="muted">Les étapes 0 à 2 doivent être terminées pour saisir le volume et lancer l estimation.</p>';
             }
 
             if ($volume['simule']) {
-                echo '<p class="muted">Simulation enregistrée : ' . number_format($volume['heures'], 0, ',', ' ') . ' h, mode '
+                if (empty($volume['valide'])) {
+                    echo '<form method="post" class="filters" style="margin-top:.4rem">' . View::csrfField($csrf)
+                        . '<input type="hidden" name="action" value="volume_valider"><input type="hidden" name="n" value="' . View::e($numeroVolume) . '">'
+                        . '<button>Valider le volume pour KompBoard</button>'
+                        . '<span class="muted" style="align-self:center">Le rend disponible à la création d une session dans KompBoard.</span></form>';
+                } else {
+                    echo '<p><span class="tag ok">Volume validé</span>'
+                        . (!empty($volume['valide_le']) ? ' le ' . View::e(date('d/m/Y H:i', strtotime((string) $volume['valide_le']))) : '')
+                        . ' · disponible dans KompBoard.</p>';
+                }
+                echo '<p class="muted">' . (!empty($volume['valide']) ? 'Volume validé' : 'Volume enregistré') . ' : ' . number_format($volume['heures'], 0, ',', ' ') . ' h, mode '
                     . View::e($modes[$volume['mode']] ?? $volume['mode']) . '.</p>';
                 echo '<table><thead><tr><th>Bloc</th><th>Compétence</th><th>Unités</th><th>Part</th><th>Heures</th><th>Étiquettes</th></tr></thead><tbody>';
                 foreach ($volume['lignes'] as $ligne) {
@@ -1975,9 +2018,11 @@ $rangCompetence = 0;
             if ($favori['volume_heures'] !== null) {
                 $heuresFavori = (float) $favori['volume_heures'];
                 $heureTexte = rtrim(rtrim(number_format($heuresFavori, 1, ',', ' '), '0'), ',');
-                $badges[] = '<span class="tag ok">Heures simulées · ' . View::e($heureTexte . ' h') . '</span>';
+                $badges[] = !empty($favori['volume_valide'])
+                    ? '<span class="tag ok">Volume validé · ' . View::e($heureTexte . ' h') . '</span>'
+                    : '<span class="tag warn">Volume à valider · ' . View::e($heureTexte . ' h') . '</span>';
             } else {
-                $badges[] = '<span class="tag">Heures à simuler</span>';
+                $badges[] = '<span class="tag">Volume à définir</span>';
             }
             echo '<tr class="' . (!empty($favori['reac']) ? 'reac-oui' : '') . '"><td><a href="?p=fiche&amp;n=' . urlencode((string) $favori['numero_fiche']) . '">' . View::e($favori['numero_fiche']) . '</a></td>'
                 . '<td>' . View::e($favori['intitule']) . (!empty($favori['reac']) ? ' <span class="tag ok">REAC</span>' : '') . '</td>'
