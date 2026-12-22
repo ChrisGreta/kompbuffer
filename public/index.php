@@ -1943,10 +1943,46 @@ $rangCompetence = 0;
     if ($favoris === []) {
         echo '<p class="muted">Aucun favori. Utiliser l étoile dans la liste des certifications.</p>';
     } else {
-        echo '<table><thead><tr><th>Code</th><th>Intitulé</th><th>Niveau</th><th>État</th><th>Ajouté</th></tr></thead><tbody>';
+        echo '<table><thead><tr><th>Code</th><th>Intitulé</th><th>Avancement</th><th>Niveau</th><th>État</th><th>Ajouté</th></tr></thead><tbody>';
         foreach ($favoris as $favori) {
+            $numeroFavori = (string) $favori['numero_fiche'];
+            $prepFavori = $etiquettes->preparation($numeroFavori);
+            $estProgrammeFavori = !empty($prepFavori['programme'])
+                || (string) ($favori['source'] ?? 'rncp') === 'education_nationale';
+            $badges = [];
+            if ($estProgrammeFavori) {
+                if ((int) ($prepFavori['blocs'] ?? 0) > 0 && (int) ($prepFavori['competences'] ?? 0) > 0) {
+                    $badges[] = '<span class="tag ok">Programme généré</span>';
+                } else {
+                    $badges[] = '<span class="tag ko">Programme à générer</span>';
+                }
+            } else {
+                if (!empty($prepFavori['reac'])) {
+                    $badges[] = '<span class="tag ok">REAC chargé</span>';
+                    if ((int) ($prepFavori['nonvalides'] ?? 0) > 0) {
+                        $badges[] = '<span class="tag warn">Liens : ' . (int) $prepFavori['nonvalides'] . ' à valider</span>';
+                    } else {
+                        $badges[] = '<span class="tag ok">Liens validés</span>';
+                    }
+                } else {
+                    $reacPartiel = !empty($prepFavori['reac_fichier']) || !empty($prepFavori['reac_donnees'])
+                        || (int) ($prepFavori['reac_competences'] ?? 0) > 0;
+                    $badges[] = $reacPartiel
+                        ? '<span class="tag warn">REAC incomplet</span>'
+                        : '<span class="tag ko">REAC à charger</span>';
+                }
+            }
+            if ($favori['volume_heures'] !== null) {
+                $heuresFavori = (float) $favori['volume_heures'];
+                $heureTexte = rtrim(rtrim(number_format($heuresFavori, 1, ',', ' '), '0'), ',');
+                $badges[] = '<span class="tag ok">Heures simulées · ' . View::e($heureTexte . ' h') . '</span>';
+            } else {
+                $badges[] = '<span class="tag">Heures à simuler</span>';
+            }
             echo '<tr class="' . (!empty($favori['reac']) ? 'reac-oui' : '') . '"><td><a href="?p=fiche&amp;n=' . urlencode((string) $favori['numero_fiche']) . '">' . View::e($favori['numero_fiche']) . '</a></td>'
-                . '<td>' . View::e($favori['intitule']) . (!empty($favori['reac']) ? ' <span class="tag ok">REAC</span>' : '') . '</td><td>' . View::e((string) $favori['niveau_code']) . '</td>'
+                . '<td>' . View::e($favori['intitule']) . (!empty($favori['reac']) ? ' <span class="tag ok">REAC</span>' : '') . '</td>'
+                . '<td><div class="avancement" style="display:flex;gap:.28rem;flex-wrap:wrap;min-width:190px">' . implode('', $badges) . '</div></td>'
+                . '<td>' . View::e((string) $favori['niveau_code']) . '</td>'
                 . '<td>' . View::e((string) $favori['actif']) . '</td><td class="muted">' . View::e($favori['cree_le']) . '</td></tr>';
         }
         echo '</tbody></table>';
