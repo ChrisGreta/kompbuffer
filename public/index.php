@@ -1881,9 +1881,10 @@ $rangCompetence = 0;
             : ($adresseOperateur !== '' ? 'security.operator_email' : 'non renseignée')
     ) . '</td></tr>';
     echo '<tr><th>Expéditeur</th><td>' . View::e(CronMail::expediteur($config)) . '</td></tr>';
-    echo '<tr><th>Mode</th><td>' . View::e((string) ($reglageCron['mode'] ?? 'toujours'))
-        . ' <span class="muted">(toujours · erreurs · fin)</span></td></tr>';
+    echo '<tr><th>Mode</th><td>' . View::e((string) ($reglageCron['mode'] ?? 'nouveau'))
+        . ' <span class="muted">(nouveau · toujours · erreurs · fin · jamais)</span></td></tr>';
     echo '</tbody></table>';
+    echo '<p class="muted">Le bilan quotidien accompagne le résumé dès que l’import du jour a chargé des lignes : nouvelles certifications, certifications expirées ou inactives, disparitions et autres modifications. Il part quel que soit le mode, sauf « jamais ».</p>';
     echo '<h2>Test manuel</h2>';
     echo '<form method="post" class="filters">' . View::csrfField($csrf);
     echo '<input type="hidden" name="action" value="mail_test">';
