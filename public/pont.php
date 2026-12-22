@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Pont entre KompBoard et le buffer : entree automatique par la cle de config.php
  * et lecture, en JSON, des fiches favorites avec leur etat de preparation.
- * Aucune donnee n est modifiee ici.
+ * Aucune donnee metier n est modifiee ici : seules les migrations de schema en attente sont appliquees.
  */
 
 $root = dirname(__DIR__);
@@ -39,12 +39,13 @@ if ($attendu === '' || strlen($cle) < 16 || !hash_equals($attendu, $cle)) {
 }
 
 if (isset($_GET['etat'])) {
+    Migrations::auto($config);
     $pdo = Db::pdo($config['db']);
     $etiquettes = new Etiquettes($pdo);
     $requete = $pdo->query(
-        'SELECT c.numero_fiche, c.intitule, c.niveau_code, MAX(f.cree_le) AS cree_le'
+        'SELECT c.numero_fiche, c.intitule, c.niveau_code, c.volume_heures, c.volume_mode, c.volume_valide, c.volume_valide_le, MAX(f.cree_le) AS cree_le'
         . ' FROM bo_favori f JOIN rncp_certification c ON c.numero_fiche = f.numero_fiche'
-        . ' GROUP BY c.numero_fiche, c.intitule, c.niveau_code'
+        . ' GROUP BY c.numero_fiche, c.intitule, c.niveau_code, c.volume_heures, c.volume_mode, c.volume_valide, c.volume_valide_le'
         . ' ORDER BY MAX(f.cree_le) DESC'
     );
     $fiches = [];
@@ -63,6 +64,10 @@ if (isset($_GET['etat'])) {
             'competences' => (int) $etat['competences'],
             'liens_a_valider' => (int) $etat['nonvalides'],
             'pret' => (bool) $etat['pret'],
+            'volume_heures' => $ligne['volume_heures'] !== null ? (float) $ligne['volume_heures'] : null,
+            'volume_mode' => (string) ($ligne['volume_mode'] ?? 'heures'),
+            'volume_valide' => !empty($ligne['volume_valide']),
+            'volume_valide_le' => $ligne['volume_valide_le'] ?? null,
             'ajoute_le' => (string) ($ligne['cree_le'] ?? ''),
         ];
     }
