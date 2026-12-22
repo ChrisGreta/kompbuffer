@@ -226,10 +226,12 @@ final class Etiquettes
     /** @return array{mode:string, heures:float, total:float, lignes:array, etiquettes:array} */
     public function volume(string $numero): array
     {
-        $stmt = $this->pdo->prepare('SELECT volume_heures, volume_mode FROM rncp_certification WHERE numero_fiche = ?');
+        $stmt = $this->pdo->prepare('SELECT volume_heures, volume_mode, source FROM rncp_certification WHERE numero_fiche = ?');
         $stmt->execute([$numero]);
         $cert = $stmt->fetch() ?: ['volume_heures' => null, 'volume_mode' => 'heures'];
-        $mode = (string) ($cert['volume_mode'] ?? 'heures');
+        $estProgramme = (string) ($cert['source'] ?? 'rncp') === 'education_nationale';
+        // Un programme d education nationale n a ni REAC ni savoir-faire chiffres : parts egales.
+        $mode = $estProgramme ? 'heures' : (string) ($cert['volume_mode'] ?? 'heures');
         $simule = $cert['volume_heures'] !== null;
         $heures = $simule ? (float) $cert['volume_heures'] : 0.0;
 
@@ -297,7 +299,7 @@ final class Etiquettes
                 'bloc' => (string) $competence['bloc'],
                 'ordre' => (int) $competence['ordre'],
                 'libelle' => (string) $competence['libelle'],
-                'unites' => (int) $competence['nb_sf'] + (int) $competence['nb_savoirs'],
+                'unites' => $estProgramme ? 1 : (int) $competence['nb_sf'] + (int) $competence['nb_savoirs'],
                 'part' => $part,
                 'heures' => $part * $heures / 100,
                 'etiquettes' => array_values($libelles),
@@ -307,7 +309,7 @@ final class Etiquettes
         foreach ($parEtiquette as $i => $bloc) {
             $parEtiquette[$i]['heures'] = $bloc['part'] * $heures / 100;
         }
-        return ['mode' => $mode, 'heures' => $heures, 'simule' => $simule, 'total' => $total, 'lignes' => $lignes, 'etiquettes' => $parEtiquette];
+        return ['mode' => $mode, 'heures' => $heures, 'simule' => $simule, 'total' => $total, 'lignes' => $lignes, 'etiquettes' => $parEtiquette, 'programme' => $estProgramme];
     }
 
     public function enregistrerVolume(string $numero, float $heures, string $mode): string
@@ -336,11 +338,46 @@ final class Etiquettes
         $favori->execute([$numero]);
         $estFavori = (int) $favori->fetchColumn() > 0;
 
+        $source = 'rncp';
+        try {
+            $stmtSource = $this->pdo->prepare('SELECT source FROM rncp_certification WHERE numero_fiche = ?');
+            $stmtSource->execute([$numero]);
+            $source = (string) ($stmtSource->fetchColumn() ?: 'rncp');
+        } catch (Throwable $e) {
+            $source = 'rncp';
+        }
+        $estProgramme = $source === 'education_nationale';
+
         $etatReac = $this->etatReac($numero);
 
         $competences = $this->pdo->prepare('SELECT COUNT(*) FROM rncp_competence WHERE numero_fiche = ?');
         $competences->execute([$numero]);
         $nbCompetences = (int) $competences->fetchColumn();
+
+        // Programme d education nationale : ni REAC ni liens a valider, seuls les themes
+        // et les competences deja decoupes ouvrent la saisie du volume.
+        if ($estProgramme) {
+            $blocs = $this->pdo->prepare('SELECT COUNT(*) FROM rncp_bloc WHERE numero_fiche = ?');
+            $blocs->execute([$numero]);
+            $nbBlocs = (int) $blocs->fetchColumn();
+            $motifs = [];
+            if ($nbBlocs === 0 || $nbCompetences === 0) {
+                $motifs[] = 'aucun thème découpé pour ce programme : ouvrez la fiche et utilisez « Générer le programme »';
+            }
+            return [
+                'favori' => $estFavori,
+                'programme' => true,
+                'reac' => $nbBlocs > 0 && $nbCompetences > 0 ? 1 : 0,
+                'reac_fichier' => $etatReac['fichier'],
+                'reac_donnees' => $etatReac['donnees'],
+                'reac_competences' => $etatReac['competences'],
+                'blocs' => $nbBlocs,
+                'competences' => $nbCompetences,
+                'nonvalides' => 0,
+                'pret' => $motifs === [],
+                'motifs' => $motifs,
+            ];
+        }
 
         $colonneStatut = $this->pdo->query("SHOW COLUMNS FROM reac_lien LIKE 'statut'")->fetchAll();
         $filtre = $colonneStatut === [] ? 'l.valide = 0' : "l.statut <> 'valide'";
@@ -370,10 +407,12 @@ final class Etiquettes
 
         return [
             'favori' => $estFavori,
+            'programme' => false,
             'reac' => $etatReac['complet'] ? 1 : 0,
             'reac_fichier' => $etatReac['fichier'],
             'reac_donnees' => $etatReac['donnees'],
             'reac_competences' => $etatReac['competences'],
+            'blocs' => 0,
             'competences' => $nbCompetences,
             'nonvalides' => $nbNonValides,
             'pret' => $motifs === [],
