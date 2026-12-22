@@ -616,7 +616,7 @@ if ($page === 'dashboard') {
             . '<button class="small ' . ($favori ? '' : 'ghost') . '" title="Favori">' . ($favori ? '★' : '☆') . '</button></form></td>'
             . '<td><a href="?p=fiche&amp;n=' . urlencode((string) $row['numero_fiche']) . '">' . View::e($row['numero_fiche']) . '</a></td>'
             . '<td>' . View::e($row['intitule'])
-            . ((string) ($row['source'] ?? 'rncp') === 'education_nationale' ? ' <span class="tag">collège</span>' : '') . '</td>'
+            . ((string) ($row['source'] ?? 'rncp') === 'education_nationale' ? ' <span class="tag">collège</span> <span class="tag ok">BO</span>' : '') . '</td>'
             . '<td>' . View::e((string) $row['niveau_code']) . '</td>'
             . '<td class="muted">' . View::e((string) $row['type_enregistrement']) . '</td>'
             . '<td class="muted" title="' . View::e((string) ($row['certificateurs'] ?? '')) . '">' . View::e($certAff) . '</td>'
@@ -688,7 +688,8 @@ if ($page === 'dashboard') {
 
         echo '<p><a href="?p=certifications">&larr; Liste</a></p>';
         echo '<div class="titre-ligne"><div class="titre-texte">';
-        echo '<h1>' . View::e($fiche['numero_fiche']) . ' — ' . View::e($fiche['intitule']) . '</h1>';
+        echo '<h1>' . View::e($fiche['numero_fiche']) . ' — ' . View::e($fiche['intitule'])
+            . ((string) ($fiche['source'] ?? 'rncp') === 'education_nationale' ? ' <span class="tag ok" style="font-size:.55em;vertical-align:middle">BO</span>' : '') . '</h1>';
         echo '<p class="muted">' . View::e((string) $fiche['niveau_libelle']) . ' · ' . View::e((string) $fiche['type_intitule'])
             . ' · <span class="tag ' . ($fiche['actif'] === 'ACTIVE' ? 'ok' : 'ko') . '">' . View::e((string) $fiche['actif']) . '</span>'
             . ($fiche['disparue'] ? ' <span class="tag ko">disparue de l export</span>' : '') . '</p>';
@@ -2024,8 +2025,20 @@ $rangCompetence = 0;
             } else {
                 $badges[] = '<span class="tag">Volume à définir</span>';
             }
-            echo '<tr class="' . (!empty($favori['reac']) ? 'reac-oui' : '') . '"><td><a href="?p=fiche&amp;n=' . urlencode((string) $favori['numero_fiche']) . '">' . View::e($favori['numero_fiche']) . '</a></td>'
-                . '<td>' . View::e($favori['intitule']) . (!empty($favori['reac']) ? ' <span class="tag ok">REAC</span>' : '') . '</td>'
+            $programmeGenereFavori = $estProgrammeFavori
+                && (int) ($prepFavori['blocs'] ?? 0) > 0
+                && (int) ($prepFavori['competences'] ?? 0) > 0;
+            $estValideFavori = !empty($favori['volume_valide'])
+                && $favori['volume_heures'] !== null
+                && ($estProgrammeFavori
+                    ? $programmeGenereFavori
+                    : (!empty($prepFavori['reac']) && (int) ($prepFavori['nonvalides'] ?? 0) === 0));
+            $estBloquantFavori = $estProgrammeFavori
+                ? !$programmeGenereFavori
+                : empty($prepFavori['reac']);
+            $classeEtatFavori = $estValideFavori ? 'etat-valide' : ($estBloquantFavori ? 'etat-bloquant' : 'etat-encours');
+            echo '<tr class="' . $classeEtatFavori . '"><td><a href="?p=fiche&amp;n=' . urlencode((string) $favori['numero_fiche']) . '">' . View::e($favori['numero_fiche']) . '</a></td>'
+                . '<td>' . View::e($favori['intitule']) . ($estProgrammeFavori ? ' <span class="tag ok">BO</span>' : (!empty($favori['reac']) ? ' <span class="tag ok">REAC</span>' : '')) . '</td>'
                 . '<td><div class="avancement" style="display:flex;gap:.28rem;flex-wrap:wrap;min-width:190px">' . implode('', $badges) . '</div></td>'
                 . '<td>' . View::e((string) $favori['niveau_code']) . '</td>'
                 . '<td>' . View::e((string) $favori['actif']) . '</td><td class="muted">' . View::e($favori['cree_le']) . '</td></tr>';
