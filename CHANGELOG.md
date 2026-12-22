@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 7.121 — 22/12/2026
+- Liste des favoris : nouvelle colonne « Avancement » indiquant pour chaque fiche si le REAC est chargé (ou incomplet / à charger) avec l état des liens à valider, ou si le programme scolaire est généré (ou à générer), et si la simulation des heures est enregistrée avec son volume. Les badges reprennent le code couleur vert (fait), orange (en cours) et rouge (à faire).
+
 ## 7.120 — 22/12/2026
 - Mail quotidien : dès que l import du jour a chargé ou modifié des lignes, le résumé part même si le mode est réglé sur « erreurs » ou « fin » (seul « jamais » le coupe). Il commence par un bilan des principaux changements observés : nouvelles certifications, certifications expirées ou inactives parmi les fiches modifiées, certifications disparues de l export, autres modifications, certifications arrivant à échéance le jour même, puis le complément XML.
 - Le sujet du mail devient « Quotidien » et rappelle les nombres de nouvelles certifications et de certifications expirées. Le mode par défaut de l exemple de configuration passe à « nouveau », et l onglet Mail explique le bilan quotidien.
