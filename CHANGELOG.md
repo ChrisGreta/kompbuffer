@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 7.123 — 22/12/2026
+- Liste des favoris : le fond de chaque ligne indique l avancement, vert pour validé, orange pour en cours et rouge pour bloquant (REAC ou programme absent).
+- Les programmes de technologie portent une pastille BO à côté de leur intitulé dans les favoris, les certifications et la fiche.
+
 ## 7.122 — 22/12/2026
 - Fiche : la pastille « Simulation » devient « Valider ». Le volume horaire s enregistre d abord via « Volume », puis « Valider » le marque comme volume de référence disponible dans KompBoard. Modifier ensuite les heures ou le mode remet le volume à valider.
 - La répartition du temps par compétence et le détail par étiquette sont repliés dans un accordéon natif sur la fiche ; le total, le mode et l état de validation restent visibles dans l en-tête.
