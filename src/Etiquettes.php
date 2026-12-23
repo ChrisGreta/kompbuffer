@@ -93,7 +93,7 @@ final class Etiquettes
                 $stmt = $this->pdo->prepare('UPDATE ref_etiquette SET code = ?, libelle = ?, famille = ?, couleur = ?, actif = ? WHERE id = ?');
                 $stmt->execute([$code, $libelle, $famille, $couleur, $actif, $id]);
             } else {
-                $stmt = $this->pdo->prepare('INSERT INTO ref_etiquette (code, libelle, famille, couleur, actif) VALUES (?,?,?,?,?)');
+                $stmt = $this->pdo->prepare('INSERT INTO ref_etiquette (code, libelle, famille, couleur, actif, cree_le) VALUES (?,?,?,?,?,NOW())');
                 $stmt->execute([$code, $libelle, $famille, $couleur, $actif]);
                 $id = (int) $this->pdo->lastInsertId();
             }
@@ -139,7 +139,7 @@ final class Etiquettes
             return 'secteur modifie';
         }
         try {
-            $this->pdo->prepare('INSERT INTO ref_secteur (code, libelle, ordre, actif) VALUES (?,?,?,1)')
+            $this->pdo->prepare('INSERT INTO ref_secteur (code, libelle, ordre, actif, cree_le) VALUES (?,?,?,1,NOW())')
                 ->execute([$code, $libelle, $ordre]);
         } catch (Throwable $e) {
             return 'secteur refuse : code deja pris';
