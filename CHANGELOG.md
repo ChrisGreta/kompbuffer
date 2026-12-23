@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 7.124 — 23/12/2026
+- L'application s'appelle désormais kompBuffer : le bandeau, les titres d'onglet et de page de connexion, l'en-tête du menu latéral et l'e-mail de test portent ce nom. Les chemins techniques (/certif-buffer) et le préfixe des tables restent inchangés.
+
 ## 7.123 — 22/12/2026
 - Liste des favoris : le fond de chaque ligne indique l avancement, vert pour validé, orange pour en cours et rouge pour bloquant (REAC ou programme absent).
 - Les programmes de technologie portent une pastille BO à côté de leur intitulé dans les favoris, les certifications et la fiche.
