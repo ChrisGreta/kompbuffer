@@ -44,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['key'])) {
 
 if (!$auth->check()) {
     View::header('Connexion', false);
-    echo '<div class="login"><h1>Base tampon RNCP</h1>';
+    echo '<div class="login"><h1>kompBuffer</h1>';
     if (!$auth->configured()) {
         echo '<div class="err">Renseigner une clé secrète dans config.php, rubrique security.</div>';
     }
