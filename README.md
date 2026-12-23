@@ -1,4 +1,4 @@
-# Base tampon RNCP — projet PHP
+# kompBuffer — projet PHP
 
 Base de travail qui reçoit l'export officiel du RNCP, le référentiel REAC du titre,
 et les relie. Aucun cadre applicatif, aucune dépendance Composer.
