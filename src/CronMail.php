@@ -198,7 +198,7 @@ final class CronMail
             return ['ok' => false, 'message' => 'La fonction mail() est désactivée sur ce serveur.'];
         }
         $sujet = '[RNCP] Test du ' . date('d/m H:i');
-        $corps = "Message de test envoyé depuis le backoffice de la kompBuffer.\n"
+        $corps = "Message de test envoyé depuis le backoffice de kompBuffer.\n"
             . 'Serveur : ' . (gethostname() ?: 'inconnu') . "\n"
             . 'Version PHP : ' . PHP_VERSION . "\n"
             . 'Expéditeur : ' . self::expediteur($config) . "\n"
@@ -224,6 +224,12 @@ final class CronMail
         if (!filter_var($destinataire, FILTER_VALIDATE_EMAIL)) {
             fwrite(STDERR, 'Destinataire de mail invalide : ' . $destinataire . PHP_EOL);
             return;
+        }
+
+        // Bilan hebdomadaire : le premier passage reussi du lundi envoie le bilan
+        // de la semaine precedente, une seule fois par semaine.
+        if ($erreur === null && $commande === 'rncp:poursuite') {
+            self::envoyerBilanHebdo($config, $destinataire);
         }
 
         $lignes = array_values(array_filter(
@@ -302,6 +308,115 @@ final class CronMail
         if (!self::expedier($destinataire, $sujet, implode("\n", $corps), $config)) {
             fwrite(STDERR, 'Envoi du resume impossible : verifier la fonction mail du serveur.' . PHP_EOL);
         }
+    }
+
+    private static function envoyerBilanHebdo(array $config, string $destinataire): void
+    {
+        try {
+            $pdo = Db::pdo($config['db']);
+            $maintenant = time();
+            if ((int) date('N', $maintenant) !== 1) {
+                return;
+            }
+            $debut = date('Y-m-d 00:00:00', strtotime('monday last week', $maintenant));
+            $fin = date('Y-m-d 23:59:59', strtotime('sunday last week', $maintenant));
+            $semaine = substr($debut, 0, 10);
+
+            $stmt = $pdo->prepare('SELECT 1 FROM audit_bilan_hebdo WHERE semaine = ?');
+            $stmt->execute([$semaine]);
+            if ($stmt->fetchColumn() !== false) {
+                return;
+            }
+
+            $bilan = self::bilanHebdomadaire($pdo, $debut, $fin);
+            if (($bilan['lignes'] ?? []) === []) {
+                return;
+            }
+            if (!self::disponible()) {
+                fwrite(STDERR, "mail() indisponible : bilan hebdomadaire non envoye.\n");
+                return;
+            }
+
+            $sujet = '[RNCP] ' . date('d/m H:i', $maintenant) . ' Hebdomadaire - semaine du ' . self::dateFr($semaine);
+            $corps = $bilan['lignes'];
+            $lien = trim((string) ($config['cron']['url'] ?? ''));
+            $corps[] = '';
+            $corps[] = $lien !== '' ? 'Detail : ' . $lien : 'Detail : backoffice, onglet Journal.';
+
+            if (self::expedier($destinataire, $sujet, implode("\n", $corps), $config)) {
+                $ins = $pdo->prepare('INSERT INTO audit_bilan_hebdo (semaine, envoye_le, destinataire) VALUES (?, NOW(), ?) '
+                    . 'ON DUPLICATE KEY UPDATE envoye_le = VALUES(envoye_le), destinataire = VALUES(destinataire)');
+                $ins->execute([$semaine, $destinataire]);
+            } else {
+                fwrite(STDERR, "Envoi du bilan hebdomadaire impossible.\n");
+            }
+        } catch (Throwable $e) {
+            error_log('CronMail bilan hebdomadaire : ' . $e->getMessage());
+        }
+    }
+
+    /** @return array{lignes: array<int,string>} */
+    private static function bilanHebdomadaire(PDO $pdo, string $debut, string $fin): array
+    {
+        $lignes = [];
+        $lignes[] = 'Bilan hebdomadaire de kompBuffer — semaine du ' . self::dateFr(substr($debut, 0, 10))
+            . ' au ' . self::dateFr(substr($fin, 0, 10)) . ' :';
+
+        $total = (int) $pdo->query('SELECT COUNT(*) FROM rncp_certification')->fetchColumn();
+        $actives = (int) $pdo->query("SELECT COUNT(*) FROM rncp_certification WHERE actif = 'ACTIVE'")->fetchColumn();
+        $blocs = (int) $pdo->query('SELECT COUNT(*) FROM rncp_bloc')->fetchColumn();
+        $competences = (int) $pdo->query('SELECT COUNT(*) FROM rncp_competence')->fetchColumn();
+        $lignes[] = '- Certifications en base : ' . $total . ' (dont ' . $actives . ' actives)';
+        $lignes[] = '- Blocs : ' . $blocs . ' ; compétences : ' . $competences;
+
+        $documentsReac = (int) $pdo->query('SELECT COUNT(*) FROM reac_document')->fetchColumn();
+        $avecReac = (int) $pdo->query("SELECT COUNT(DISTINCT numero_fiche) FROM reac_document WHERE statut IN ('parse','partiel')")->fetchColumn();
+        $liensValides = (int) $pdo->query("SELECT COUNT(*) FROM reac_lien WHERE statut = 'valide'")->fetchColumn();
+        $liensAttente = (int) $pdo->query("SELECT COUNT(*) FROM reac_lien WHERE statut = 'attente'")->fetchColumn();
+        $lignes[] = '- Certifications disposant d’un REAC : ' . $avecReac . ' (' . $documentsReac . ' document(s) REAC en base)';
+        $lignes[] = '- Liens REAC validés : ' . $liensValides . ' ; en attente : ' . $liensAttente;
+
+        $stmt = $pdo->prepare("SELECT COUNT(DISTINCT numero_fiche) FROM audit_change
+            WHERE source = 'rncp' AND entite = 'rncp_certification' AND detecte_le BETWEEN ? AND ?");
+        $stmt->execute([$debut, $fin]);
+        $traitees = (int) $stmt->fetchColumn();
+
+        $parAction = [];
+        $stmt = $pdo->prepare("SELECT action, COUNT(DISTINCT numero_fiche) AS nb FROM audit_change
+            WHERE source = 'rncp' AND entite = 'rncp_certification' AND detecte_le BETWEEN ? AND ?
+            GROUP BY action");
+        $stmt->execute([$debut, $fin]);
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $parAction[(string) $row['action']] = (int) $row['nb'];
+        }
+        $lignes[] = '- Certifications traitées pendant la semaine : ' . $traitees
+            . ' (ajouts : ' . ($parAction['ajout'] ?? 0)
+            . ', modifications : ' . ($parAction['modification'] ?? 0)
+            . ', disparitions : ' . ($parAction['disparition'] ?? 0) . ')';
+
+        $stmt = $pdo->prepare('SELECT COUNT(DISTINCT numero_fiche) FROM reac_document WHERE created_at BETWEEN ? AND ?');
+        $stmt->execute([$debut, $fin]);
+        $lignes[] = '- Nouveaux REAC déposés pendant la semaine : ' . (int) $stmt->fetchColumn();
+
+        $etiquettesTotal = (int) $pdo->query('SELECT COUNT(*) FROM ref_etiquette')->fetchColumn();
+        $stmt = $pdo->prepare('SELECT libelle FROM ref_etiquette WHERE cree_le BETWEEN ? AND ? ORDER BY libelle');
+        $stmt->execute([$debut, $fin]);
+        $nouvellesEtiquettes = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        $lignes[] = '- Étiquettes : ' . $etiquettesTotal . ' en base, ' . count($nouvellesEtiquettes) . ' ajoutée(s) cette semaine';
+        foreach ($nouvellesEtiquettes as $libelle) {
+            $lignes[] = '    + ' . $libelle;
+        }
+
+        $secteursTotal = (int) $pdo->query('SELECT COUNT(*) FROM ref_secteur')->fetchColumn();
+        $stmt = $pdo->prepare('SELECT libelle FROM ref_secteur WHERE cree_le BETWEEN ? AND ? ORDER BY libelle');
+        $stmt->execute([$debut, $fin]);
+        $nouveauxSecteurs = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        $lignes[] = '- Secteurs : ' . $secteursTotal . ' en base, ' . count($nouveauxSecteurs) . ' ajouté(s) cette semaine';
+        foreach ($nouveauxSecteurs as $libelle) {
+            $lignes[] = '    + ' . $libelle;
+        }
+
+        return ['lignes' => $lignes];
     }
 
     private static function expedier(string $destinataire, string $sujet, string $corps, array $config): bool
