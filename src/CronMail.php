@@ -198,7 +198,7 @@ final class CronMail
             return ['ok' => false, 'message' => 'La fonction mail() est désactivée sur ce serveur.'];
         }
         $sujet = '[RNCP] Test du ' . date('d/m H:i');
-        $corps = "Message de test envoyé depuis le backoffice de la base tampon RNCP.\n"
+        $corps = "Message de test envoyé depuis le backoffice de la kompBuffer.\n"
             . 'Serveur : ' . (gethostname() ?: 'inconnu') . "\n"
             . 'Version PHP : ' . PHP_VERSION . "\n"
             . 'Expéditeur : ' . self::expediteur($config) . "\n"
