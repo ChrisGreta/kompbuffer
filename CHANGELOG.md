@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 7.125 – 23/12/2026
+- Bilan hebdomadaire automatique : chaque lundi, le premier passage réussi du cron envoie au destinataire des mails le récapitulatif de la semaine précédente (certifications en base et actives, blocs et compétences, certifications disposant d’un REAC, liens REAC, activité de la semaine, nouveaux REAC, étiquettes et secteurs ajoutés avec leur liste). Un seul envoi par semaine, même si le cron repasse toutes les 5 minutes.
+- Les étiquettes et secteurs enregistrés désormais portent une date de création (colonne cree_le) ; les anciennes lignes restent sans date afin de ne pas être comptées à tort comme ajouts récents.
+
 ## 7.124 — 23/12/2026
 - L'application s'appelle désormais kompBuffer : le bandeau, les titres d'onglet et de page de connexion, l'en-tête du menu latéral et l'e-mail de test portent ce nom. Les chemins techniques (/certif-buffer) et le préfixe des tables restent inchangés.
 
