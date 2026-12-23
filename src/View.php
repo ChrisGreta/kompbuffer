@@ -41,7 +41,7 @@ final class View
         header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:");
         echo '<!doctype html><html lang="fr"><head><meta charset="utf-8">';
         echo '<meta name="viewport" content="width=device-width,initial-scale=1">';
-        echo '<title>' . self::e($title) . ' — Base tampon RNCP</title>';
+        echo '<title>' . self::e($title) . ' — kompBuffer</title>';
         echo '<style>'
             . 'body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#f6f8fb;color:#1b2430}'
             . 'header{background:#14304a;color:#fff;padding:.9rem 1.5rem;display:flex;gap:1.2rem;align-items:center;flex-wrap:wrap}'
@@ -198,7 +198,7 @@ final class View
                 . '<path d="M3 11v6c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-6"/>'
                 . '<path d="M18.5 9.5l2.2 2.5-2.2 2.5"/><path d="M22.3 9.5L20.1 12l2.2 2.5"/>';
             echo '<header><span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true">' . $logoBase . '</svg>'
-                . '<span class="brand-texte">Base tampon RNCP</span></span>'
+                . '<span class="brand-texte">kompBuffer</span></span>'
                 . ($versionBadge !== '' ? '<span class="version-pill" title="Version en cours">v' . View::e($versionBadge) . '</span>' : '')
                 . '<label for="basculeur-tiroir" class="burger" aria-label="Ouvrir le menu">'
                 . '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</label>';
@@ -226,7 +226,7 @@ final class View
                 . '<path d="M10 4H5v16h5"/><path d="M14 8l4 4-4 4"/><path d="M18 12H9"/></svg></a></div>';
             echo '<label for="basculeur-tiroir" id="voile" aria-label="Fermer le menu"></label>';
             echo '<aside id="tiroir" aria-label="Menu principal">';
-            echo '<div class="tiroir-tete"><strong style="font-size:15px">Base tampon RNCP</strong>'
+            echo '<div class="tiroir-tete"><strong style="font-size:15px">kompBuffer</strong>'
                 . '<label for="basculeur-tiroir" class="fermer" aria-label="Fermer">×</label></div>';
             echo '<a href="?p=dashboard"' . ($page === 'dashboard' ? ' class="on"' : '') . '>'
                 . '<svg viewBox="0 0 24 24" aria-hidden="true">' . $icones['dashboard'] . '</svg>Tableau de bord</a>';
